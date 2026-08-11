@@ -1,5 +1,4 @@
-# Estimating VO2max in patients with obesity using machine learning
-## A retrospective observational cohort study
+# Estimating VO2max in patients with obesity using machine learning: A retrospective observational cohort study
 
 Machine learning models for estimating VO2max (cardiorespiratory fitness) in obese patients from non-exercise clinical variables (age, anthropometrics, blood pressure, resting/max heart rate), built on the EGO, LEICO, and LIFETIME cohorts.
 
