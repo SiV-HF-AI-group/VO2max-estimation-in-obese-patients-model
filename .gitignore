@@ -1,0 +1,40 @@
+# --- Data: patient-level data must never be committed --------------------------------
+data/**
+!data/**/
+!data/**/.gitkeep
+*.csv
+*.xlsx
+*.sav
+!tests/**/*.csv
+
+# Trained models and generated reports
+models/*
+!models/.gitkeep
+reports/*
+!reports/figures/
+reports/figures/*
+!reports/figures/.gitkeep
+outputs_*/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
