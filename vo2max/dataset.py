@@ -46,6 +46,16 @@ def _clean_column_name(name: str) -> str:
     return str(name).replace("﻿", "").replace("ï»¿", "").strip()
 
 
+def _normalise_number_text(value: object, decimal: str) -> object:
+    """Strip a text cell and turn its decimal mark into ``.``; blank or missing gives ``NaN``."""
+    if pd.isna(value):
+        return np.nan
+    text = str(value).strip()
+    if decimal != ".":
+        text = text.replace(decimal, ".")
+    return text if text and text.lower() != "nan" else np.nan
+
+
 def coerce_numeric(df: pd.DataFrame, decimal: str = config.CSV_DECIMAL) -> pd.DataFrame:
     """Convert every column to numbers.
 
@@ -56,11 +66,9 @@ def coerce_numeric(df: pd.DataFrame, decimal: str = config.CSV_DECIMAL) -> pd.Da
     out = df.copy()
     for col in out.columns:
         series = out[col]
-        if series.dtype == object:
-            series = series.astype(str).str.strip()
-            if decimal != ".":
-                series = series.str.replace(decimal, ".", regex=False)
-            series = series.replace({"": None, "nan": None, "NaN": None})
+        # pandas < 3 stores text as ``object``; pandas >= 3 uses the ``str`` dtype.
+        if pd.api.types.is_object_dtype(series) or pd.api.types.is_string_dtype(series):
+            series = series.astype(object).map(lambda v: _normalise_number_text(v, decimal))
         converted = pd.to_numeric(series, errors="coerce")
         n_lost = int(converted.isna().sum() - out[col].isna().sum())
         if n_lost > 0:
