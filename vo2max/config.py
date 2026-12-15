@@ -6,12 +6,15 @@ so that the scripts reproduce the notebook analysis.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 # --------------------------------------------------------------------------------------
 # Paths (cookiecutter-data-science layout)
 # --------------------------------------------------------------------------------------
-PROJ_ROOT = Path(__file__).resolve().parents[1]
+#: Repository root. Correct for an editable install (``pip install -e .``); override with the
+#: ``VO2MAX_PROJ_ROOT`` environment variable when the package is installed elsewhere.
+PROJ_ROOT = Path(os.environ.get("VO2MAX_PROJ_ROOT", Path(__file__).resolve().parents[1]))
 
 DATA_DIR = PROJ_ROOT / "data"
 RAW_DATA_DIR = DATA_DIR / "raw"
@@ -101,6 +104,16 @@ FEATURE_LEVELS: dict[int, list[str]] = {
 # --------------------------------------------------------------------------------------
 # Final models per level (from the "Prediction on some samples" section of notebook 3.0)
 # --------------------------------------------------------------------------------------
+# Level 3: the researchers chose ARDRegression (2026-12-12), using the cell-140 settings
+# ("Prediction on some samples", knn_k=3) below. Notebook 3.0 also contains two
+# alternatives that were not chosen:
+#   * cell 110: BayesianRidge(alpha_1=1e-6, alpha_2=1e-4, lambda_1=1e-4, lambda_2=1e-6,
+#     max_iter=100), knn_k=5. That model produced the notebook's level-3 bootstrap metrics,
+#     SHAP values and figures (saved as "ARD_level3.joblib" despite being BayesianRidge), so
+#     those notebook numbers do not describe the model configured here;
+#   * markdown cell 69: ARDRegression with max_iter=300 (alpha_1=1e-4, alpha_2=1e-5,
+#     lambda_1=1e-6, lambda_2=1e-4).
+# Level 1 follows the code (alpha_2=1e-4); markdown cell 69 records alpha_2=1e-6.
 #: ``estimator`` is a key of :data:`vo2max.modeling.models.MODEL_REGISTRY`.
 FINAL_MODELS: dict[int, dict] = {
     1: {

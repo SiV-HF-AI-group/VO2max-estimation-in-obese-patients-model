@@ -45,13 +45,21 @@ def regression_metrics(y_true, y_pred, bodyweight) -> dict[str, float]:
     """Compute all reported metrics for absolute VO2 (ml/min) predictions.
 
     ``see_ml`` and ``see_ml_pct`` are computed on relative VO2 (ml/kg/min), dividing both
-    observed and predicted values by ``bodyweight``.
+    observed and predicted values by the *measured* ``bodyweight``. Rows without a measured
+    body weight are left out of these two metrics only (in the notebooks they made the whole
+    fold NaN). With fewer than 3 such rows the two metrics are ``NaN``.
     """
     y_true = np.asarray(y_true, dtype=float)
     y_pred = np.asarray(y_pred, dtype=float)
     bw = np.asarray(bodyweight, dtype=float)
     see, see_pct = standard_error_of_estimate_with_percentage(y_true, y_pred)
-    see_ml, see_ml_pct = standard_error_of_estimate_with_percentage(y_true / bw, y_pred / bw)
+    has_bw = np.isfinite(bw) & (bw > 0)
+    if has_bw.sum() > 2:
+        see_ml, see_ml_pct = standard_error_of_estimate_with_percentage(
+            y_true[has_bw] / bw[has_bw], y_pred[has_bw] / bw[has_bw]
+        )
+    else:
+        see_ml = see_ml_pct = float("nan")
     return {
         "r2": float(r2_score(y_true, y_pred)),
         "rmse": float(np.sqrt(mean_squared_error(y_true, y_pred))),
@@ -71,8 +79,9 @@ def bootstrap_all_metrics(
     feature_columns: list[str] | None = None,
     target: str = config.TARGET,
     random_state: int | np.random.Generator | None = config.SEED,
+    cluster_column: str | None = None,
 ) -> dict[str, np.ndarray]:
-    """Bootstrap the held-out test set (rows sampled with replacement) and score ``model``.
+    """Bootstrap the held-out test set (sampled with replacement) and score ``model``.
 
     Parameters
     ----------
@@ -85,20 +94,29 @@ def bootstrap_all_metrics(
         (and ``ID`` if present).
     random_state:
         Seed or generator for resampling, so results are reproducible.
-
-    Notes
-    -----
-    Rows (visits) are resampled independently, as in the original notebook; repeated visits
-    of the same patient are not resampled as a cluster.
+    cluster_column:
+        If given (e.g. ``"ID"``), resample *patients* with replacement and keep all of
+        each sampled patient's visits (cluster bootstrap). If ``None`` (default), rows/visits
+        are resampled independently, as in the original notebook. With repeated visits per
+        patient, the default gives narrower, likely over-optimistic intervals.
     """
     rng = np.random.default_rng(random_state)
     if feature_columns is None:
         feature_columns = [c for c in testdata.columns if c not in (target, config.ID_COLUMN)]
 
+    if cluster_column is not None:
+        positions = pd.Series(np.arange(len(testdata))).groupby(testdata[cluster_column].to_numpy())
+        clusters = [idx.to_numpy() for _, idx in positions]
+
     results: dict[str, list[float]] = {name: [] for name in METRIC_NAMES}
     n = len(testdata)
     for _ in range(n_iterations):
-        sample = testdata.iloc[rng.integers(0, n, size=n)]
+        if cluster_column is None:
+            rows = rng.integers(0, n, size=n)
+        else:
+            picked = rng.integers(0, len(clusters), size=len(clusters))
+            rows = np.concatenate([clusters[i] for i in picked])
+        sample = testdata.iloc[rows]
         y_pred = model.predict(sample[feature_columns])
         scores = regression_metrics(sample[target], y_pred, sample[config.BODYWEIGHT])
         for name, value in scores.items():

@@ -5,7 +5,12 @@ data/**
 *.csv
 *.xlsx
 *.sav
-!tests/**/*.csv
+*.dta
+
+# Trained models embed training rows (KNNImputer) -> treat as patient data
+*.joblib
+*.pkl
+*.pickle
 
 # Trained models and generated reports
 models/*

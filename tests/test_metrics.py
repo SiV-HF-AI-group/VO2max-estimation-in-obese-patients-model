@@ -79,15 +79,18 @@ def test_regression_metrics_per_kg_uses_individual_bodyweight():
     assert m["see_ml"] == pytest.approx(standard_error_of_estimate(y / bw, p / bw))
 
 
-def test_missing_bodyweight_gives_nan_per_kg_metrics_only():
-    """Known limitation, mirrors notebook 3.0: rows with missing Bodyweight are not masked.
-
-    The absolute metrics are unaffected, but ``see_ml``/``see_ml_pct`` become NaN when any
-    scored row lacks Bodyweight (the model itself imputes it, the metric does not). If this
-    is changed deliberately (e.g. masking such rows), update this test.
-    """
+def test_missing_bodyweight_is_excluded_from_per_kg_metrics_only():
+    """Rows without measured Bodyweight are dropped from see_ml/see_ml_pct (notebook gave NaN)."""
     m = regression_metrics(Y, PRED, [2.0, np.nan, 2.0, 2.0, 2.0])
     assert m["see"] == pytest.approx(SEE_EXPECTED)
+    keep = [0, 2, 3, 4]
+    expected = regression_metrics(np.asarray(Y)[keep], np.asarray(PRED)[keep], [2.0] * 4)
+    assert m["see_ml"] == pytest.approx(expected["see_ml"])
+    assert m["see_ml_pct"] == pytest.approx(expected["see_ml_pct"])
+
+
+def test_per_kg_metrics_nan_when_fewer_than_three_bodyweights():
+    m = regression_metrics(Y, PRED, [2.0, np.nan, np.nan, np.nan, 2.0])
     assert math.isnan(m["see_ml"])
     assert math.isnan(m["see_ml_pct"])
 

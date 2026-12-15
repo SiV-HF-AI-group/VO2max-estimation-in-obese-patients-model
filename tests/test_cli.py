@@ -64,7 +64,7 @@ def trained(module_exports, tmp_path_factory):
 
 def test_train_writes_models_reports_and_summary(trained):
     models_dir, reports_dir, summary = trained
-    assert set(summary) == {"level1", "level2", "level3"}
+    assert set(summary) == {"cerg", "level1", "level2", "level3"}
     for level in (1, 2, 3):
         model_path = models_dir / f"vo2max_level{level}.joblib"
         assert model_path.exists()
@@ -79,7 +79,9 @@ def test_train_writes_models_reports_and_summary(trained):
         assert {"r2", "mae", "see", "see_ml"} <= set(entry)
 
         table = pd.read_csv(reports_dir / f"metrics_level{level}.csv")
-        assert list(table.columns) == ["level", "model", "metric", "subgroup", "mean", "lower_95", "upper_95"]
+        assert list(table.columns) == [
+            "level", "model", "metric", "subgroup", "n_rows", "mean", "lower_95", "upper_95",
+        ]  # fmt: skip
         assert set(table["model"]) == {model.estimator_name, "DummyRegressor(mean)"}
         assert set(table["subgroup"]) == {"all", "female", "male"}
         # 8 metrics x 3 subgroups x 2 models

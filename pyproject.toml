@@ -20,7 +20,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=7.4", "pytest-cov>=4.1", "ruff>=0.5"]
-notebooks = ["jupyterlab", "seaborn", "shap", "smogn", "sdv", "imbalanced-learn"]
+notebooks = ["jupyterlab", "nbstripout", "seaborn", "shap", "smogn", "sdv", "imbalanced-learn", "xgboost"]
+tabnet = ["torch", "pytorch-tabnet"]
 
 [project.scripts]
 vo2max-train = "vo2max.modeling.train:main"

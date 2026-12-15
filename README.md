@@ -102,6 +102,16 @@ For each feature level this:
 3. evaluates it on the test set with 1000 bootstrap resamples (mean and 95% CI), overall and by sex, next to a mean-predicting `DummyRegressor`;
 4. writes `models/vo2max_level{N}.joblib` and `reports/metrics_level{N}.csv`.
 
+The CERG equation is scored on the same test split (complete cases only; the number of rows used is reported) and
+written to `reports/metrics_cerg.csv`. Useful options:
+
+| Option | Effect |
+|---|---|
+| `--cluster-bootstrap` | Resample **patients** (with all their visits) instead of individual visits. The default matches the notebooks, but with repeated visits per patient it gives narrower, likely over-optimistic CIs. |
+| `--cerg-pa 0` | PA-index used for CERG (default 0 = inactive). Fix it in advance; do not tune it on the test set. |
+| `--no-cerg` | Skip the CERG baseline. |
+| `--save-splits --processed-dir DIR` | Also write the dev/test tables (patient-level data) to `DIR`. |
+
 ### Hyperparameter search
 
 ```bash
@@ -132,7 +142,7 @@ from vo2max.modeling.models import VO2maxModel
 
 model = VO2maxModel.load("models/vo2max_level1.joblib")
 patients = pd.DataFrame({"Age": [45], "Gender": [0], "Height": [168.0], "Bodyweight": [112.0]})
-mean, std = model.predict(patients, return_std=True)   # ml/min
+mean, std = model.predict(patients, return_std=True)  # ml/min
 ```
 
 ## Method overview
@@ -144,6 +154,9 @@ mean, std = model.predict(patients, return_std=True)   # ml/min
 | 1 | Age, Gender, Height, Bodyweight | `ARDRegression`, KNN k = 3 |
 | 2 | Level 1 + Hip, Waist, BP<sub>sys</sub>, BP<sub>dia</sub> | `BayesianRidge`, KNN k = 3 |
 | 3 | Level 2 + HR<sub>rest</sub>, HR<sub>max</sub>, fat mass (FM<sub>kg</sub>) | `ARDRegression`, KNN k = 3 |
+
+The level-3 metrics, SHAP values and figures in notebook 3.0 come from a different model: `BayesianRidge` with KNN
+k = 5, saved as `ARD_level3.joblib`. To get level-3 results for the configured model, run `vo2max-train --levels 3`.
 
 **Pipeline**: `KNNImputer → StandardScaler → regressor`. Twelve candidate regressors (linear, Bayesian, tree-based,
 SVR, gradient boosting, random forest) are compared with nested CV.
@@ -169,8 +182,8 @@ it to patients with obesity extrapolates beyond that population.
 
 The notebooks are the original exploratory analysis, numbered in roughly the order they were run. Notebook names follow
 the cookiecutter convention `<step>.<sub-step>-<description>.ipynb`. They predate the `vo2max` package and read the
-exports from their working directory (`./EGO_export.csv`), so run them with the data next to them or update the paths
-to `../data/raw/`.
+exports from their working directory (`./EGO_export.csv`) and some write to network paths (`R:/...`), so update the paths
+(e.g. to `../data/raw/` and `../reports/figures/`) before re-running them.
 
 | Notebook | Description |
 |---|---|
@@ -201,8 +214,10 @@ fitting/saving/loading, nested CV and the train → predict command-line round t
 
 - The EGO and LEICO data are pseudonymised health data from research participants. They must not be committed to this
   repository or shared outside the approved project infrastructure. `.gitignore` excludes `data/`, `*.csv` (except test fixtures),
-  `models/` and `reports/`.
-- Trained models are fitted on patient data. Check that sharing a model file is covered by the project's approvals before distributing it.
+  `models/`, `reports/` and all `*.joblib`/`*.pkl` files.
+- **Saved model files contain patient data.** The fitted `KNNImputer` stores every training row, so a `.joblib` file
+  holds the development set. `.gitignore` excludes `*.joblib`/`*.pkl` everywhere. Do not share model files outside the
+  approved storage unless this is covered by the project's approvals.
 - Clear notebook outputs (e.g. `jupyter nbconvert --clear-output --inplace notebooks/*.ipynb` or
   [`nbstripout`](https://github.com/kynan/nbstripout)) before committing, so that tables of patient data are not stored in git.
 

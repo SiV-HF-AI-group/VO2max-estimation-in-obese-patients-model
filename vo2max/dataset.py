@@ -7,6 +7,7 @@ table with one row per patient visit, harmonise units and merge the cohorts.
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 import numpy as np
@@ -14,6 +15,8 @@ import pandas as pd
 from sklearn.model_selection import train_test_split
 
 from vo2max import config
+
+logger = logging.getLogger(__name__)
 
 
 def read_cohort_csv(
@@ -24,10 +27,46 @@ def read_cohort_csv(
 ) -> pd.DataFrame:
     """Read a raw cohort export (``;``-separated, decimal comma) and coerce all columns to numbers.
 
-    Non-numeric cells (e.g. blanks exported as spaces) become ``NaN``.
+    Blank cells become ``NaN``. See :func:`coerce_numeric` for how text cells are handled.
     """
-    df = pd.read_csv(path, sep=sep, encoding=encoding, decimal=decimal)
-    return df.apply(pd.to_numeric, errors="coerce")
+    df = pd.read_csv(
+        path,
+        sep=sep,
+        encoding=encoding,
+        decimal=decimal,
+        skipinitialspace=True,
+        na_values=[" ", ""],
+    )
+    df.columns = [_clean_column_name(c) for c in df.columns]
+    return coerce_numeric(df, decimal=decimal)
+
+
+def _clean_column_name(name: str) -> str:
+    """Strip whitespace and a UTF-8 byte-order mark (raw or mis-decoded) from a header."""
+    return str(name).replace("﻿", "").replace("ï»¿", "").strip()
+
+
+def coerce_numeric(df: pd.DataFrame, decimal: str = config.CSV_DECIMAL) -> pd.DataFrame:
+    """Convert every column to numbers.
+
+    Text columns are stripped and their decimal mark is normalised before conversion, so a
+    single stray text cell does not turn a whole decimal-comma column into ``NaN``. Values
+    that still cannot be parsed become ``NaN``, and a warning names the affected columns.
+    """
+    out = df.copy()
+    for col in out.columns:
+        series = out[col]
+        if series.dtype == object:
+            series = series.astype(str).str.strip()
+            if decimal != ".":
+                series = series.str.replace(decimal, ".", regex=False)
+            series = series.replace({"": None, "nan": None, "NaN": None})
+        converted = pd.to_numeric(series, errors="coerce")
+        n_lost = int(converted.isna().sum() - out[col].isna().sum())
+        if n_lost > 0:
+            logger.warning("Column %r: %d non-numeric value(s) set to NaN", col, n_lost)
+        out[col] = converted
+    return out
 
 
 def baseline_values_only(df: pd.DataFrame) -> pd.DataFrame:

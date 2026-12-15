@@ -19,6 +19,7 @@ from pathlib import Path
 import pandas as pd
 
 from vo2max import config
+from vo2max.dataset import coerce_numeric
 from vo2max.modeling.models import VO2maxModel
 
 logger = logging.getLogger(__name__)
@@ -60,7 +61,10 @@ def main(argv: list[str] | None = None) -> int:
 
     model = VO2maxModel.load(args.model)
     logger.info("Loaded %r", model)
-    df = pd.read_csv(args.input, sep=args.sep, decimal=args.decimal)
+    df = pd.read_csv(args.input, sep=args.sep, decimal=args.decimal, skipinitialspace=True)
+    df[[c for c in model.features if c in df.columns]] = coerce_numeric(
+        df[[c for c in model.features if c in df.columns]], decimal=args.decimal
+    )
     result = predict_frame(model, df, with_std=not args.no_std)
 
     if args.output is None:

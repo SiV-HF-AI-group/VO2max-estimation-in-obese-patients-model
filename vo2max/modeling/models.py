@@ -260,6 +260,12 @@ class VO2maxModel:
         return self.pipeline.predict(X)
 
     def save(self, path: str | Path) -> Path:
+        """Pickle the model with joblib.
+
+        Warning: the fitted ``KNNImputer`` stores every training row, so the saved file
+        contains patient-level data. Treat model files like the raw data (GDPR /
+        helseforskningsloven) and do not share them outside approved storage.
+        """
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         joblib.dump(self, path)

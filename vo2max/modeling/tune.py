@@ -7,6 +7,11 @@ Example
 Writes ``reports/tuning/level{N}/<Model>.csv`` (one row per outer fold) and a
 ``parameters.txt`` with the most frequently selected hyperparameters per model, matching
 the outputs that ``notebooks/4.0-analyze-hyperparameter-tuning.ipynb`` reads.
+
+Unlike the notebook, stochastic estimators (trees, forests, LinearSVR, ElasticNet with
+``selection="random"``) get ``random_state=--seed``, so their tuning results are reproducible.
+They can therefore differ slightly from the notebook's ``outputs_*`` files. The final
+Bayesian/linear models are deterministic and are not affected.
 """
 
 from __future__ import annotations
